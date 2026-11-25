@@ -1,3 +1,5 @@
+This repo is my copy of the Recipe Box API for the auth course.
+
 # Recipe Box API
 
 A small, working Flask + SQLite API for keeping recipes. Full CRUD, clean
