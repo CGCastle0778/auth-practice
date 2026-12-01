@@ -10,6 +10,16 @@ import sqlite3
 from flask import Flask, g, jsonify, request
 from password_utils import hash_password
 from werkzeug.security import check_password_hash
+import os
+from dotenv import load_dotenv # if not already imported
+import jwt
+from datetime import datetime, timedelta, timezone
+
+load_dotenv()  # makes sure this runs once at startup
+
+JWT_SECRET = os.getenv("JWT_SECRET")
+if not JWT_SECRET:
+    raise RuntimeError("JWT_SECRET is not set")
 
 DATABASE = "recipes.db"
 
@@ -64,6 +74,28 @@ def get_recipe(recipe_id):
 
 @app.post("/recipes")
 def create_recipe():
+    auth_header = request.headers.get("Authorization", "")
+
+    if not auth_header.startswith("Bearer "):
+        return jsonify({"error": "missing or invalid Authorization header"}), 401
+
+    token = auth_header[len("Bearer "):].strip()
+    if not token:
+        return jsonify({"error": "missing token"}), 401
+
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+        print("DECODED PAYLOAD:", repr(payload))  # Debugging line
+    except jwt.InvalidTokenError:
+        return jsonify({"error": "invalid token"}), 401
+    
+
+    user_id = payload.get("sub")
+    print("USER ID FROM TOKEN:", repr(user_id))  # Debugging line
+
+    if not user_id:
+        return jsonify({"error": "token missing subject"}), 401
+    
     data = request.get_json(silent=True)
     if not data or not data.get("title") or not data.get("ingredients"):
         return jsonify({"error": "title and ingredients are required"}), 400
@@ -133,7 +165,16 @@ def login():
     if row is None or not check_password_hash(row["password_hash"], password):
         return jsonify({"error": "invalid username or password"}), 401
 
-    return jsonify({"message": "login successful", "username": username}), 200
+    # At this point, credentials are valid
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(row["id"]),
+        "exp": now + timedelta(hours=1),  # Token expires in 1 hour
+    }
+
+    token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")    
+
+    return jsonify({"message": "login successful", "username": username, "token": token}), 200
 
 
 @app.patch("/recipes/<int:recipe_id>")
