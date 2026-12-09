@@ -50,3 +50,4 @@ These endpoints, methods, status codes, and response shapes must stay the same a
   - 404 not found
   - 403 not forbidden      
       
+# "Refactor acceptance: 100% of original auth + recipes requests preserved paths, methods, status codes, and JSON shapes."

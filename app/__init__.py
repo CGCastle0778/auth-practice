@@ -27,7 +27,6 @@ JWT_SECRET = os.getenv("JWT_SECRET")
 if not JWT_SECRET:
     raise RuntimeError("JWT_SECRET is not set")
 
-
 def token_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -59,15 +58,6 @@ def token_required(f):
 
     return decorated_function
 
-
-def get_db():
-    if "db" not in g:
-        g.db = sqlite3.connect(current_app.config["DATABASE"])
-        g.db.row_factory = sqlite3.Row
-        g.db.execute("PRAGMA foreign_keys = ON")
-    return g.db
-
-
 def recipe_to_dict(row):
     return {
         "id": row["id"],
@@ -77,7 +67,6 @@ def recipe_to_dict(row):
         "is_public": bool(row["is_public"]),
         "owner_id": row["owner_id"],
     }
-
 
 def create_app(config_name):
     app = Flask(__name__)
@@ -97,9 +86,4 @@ def create_app(config_name):
         if db is not None:
             db.close()
 
-    @app.get("/")
-    def hello():
-        return jsonify({"message": "Recipe Box API", "recipes": "/recipes"})
-
-    
     return app
