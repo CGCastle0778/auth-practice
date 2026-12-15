@@ -1,1 +1,7 @@
 flask
+pyjwt
+python-dotenv
+flask-sqlalchemy
+Flask-Migrate
+Flask-Caching==2.5.1
+Flask-Limiter

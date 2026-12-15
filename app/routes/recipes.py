@@ -1,29 +1,27 @@
-from flask import Blueprint, app, jsonify, request, g
-import sqlite3
+from flask import Blueprint, jsonify, request, g
+from sqlalchemy.exc import IntegrityError
+from app.models import create_recipe_orm, update_recipe_orm, delete_recipe_orm
 from app import recipe_to_dict
-from app.db import get_db
 # from app.routes.auth import token_required
-from app.services.recipe_service import create_recipe as service_create_recipe
-from app.services.recipe_service import update_recipe as service_update_recipe
+from app.services.recipe_service import get_all_recipes as service_get_all_recipes
+from app.services.recipe_service import get_recipe_by_id as service_get_recipe_by_id
 
 recipes_bp = Blueprint("recipes", __name__)
 
 @recipes_bp.get("/recipes")
 # @token_required
 def list_recipes():
-    rows = get_db().execute("SELECT * FROM recipes ORDER BY id").fetchall()
-    return jsonify([recipe_to_dict(r) for r in rows])
+    recipes = service_get_all_recipes()
+    return jsonify([recipe_to_dict(r) for r in recipes])
 
 
 @recipes_bp.get("/recipes/<int:recipe_id>")
 # @token_required
 def get_recipe(recipe_id):
-    row = get_db().execute(
-        "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
-    ).fetchone()
-    if row is None:
+    recipe = service_get_recipe_by_id(recipe_id)
+    if not recipe:
         return jsonify({"error": "recipe not found"}), 404
-    return jsonify(recipe_to_dict(row))
+    return jsonify(recipe_to_dict(recipe))
 
 
 @recipes_bp.post("/recipes")
@@ -31,54 +29,55 @@ def get_recipe(recipe_id):
 def create_recipe():
     user_id = g.user_id
     data = request.get_json(silent=True)
-    db = get_db()
-    
     try:
-        row = service_create_recipe(db, user_id, data)
+        new_recipe = create_recipe_orm(
+            title=data.get("title"),
+            ingredients=data.get("ingredients"),
+            instructions=data.get("instructions"),
+            is_public=bool(data.get("is_public", True)),
+            user_id=user_id
+        )
+        return jsonify(recipe_to_dict(new_recipe)), 201 
     except ValueError as e:
-        return jsonify({"error": str(e)}), 400
-    except sqlite3.IntegrityError:
-        return jsonify({"error": "a recipe with that title already exists"}), 409
-
-    return jsonify(recipe_to_dict(row)), 201    
+        return jsonify({"error": str(e)}), 400 
+    except IntegrityError:
+        return jsonify({"error": "a recipe with that title already exists"}), 409  
 
 @recipes_bp.patch("/recipes/<int:recipe_id>")
 # @token_required
 def update_recipe(recipe_id):
     user_id = g.user_id
     role = g.role
-    db = get_db()
+    data = request.get_json(silent=True)
+
+    recipe = service_get_recipe_by_id(recipe_id)
+    if recipe is None:
+     return jsonify({"error": "recipe not found"}), 404
+
+    if role != "admin" and recipe.owner.id != user_id:
+     return jsonify({"error": "forbidden"}), 403
 
     try:
-        row = service_update_recipe(db, recipe_id, user_id, role, request.get_json(silent=True))
+       updated = update_recipe_orm(recipe, data)
+       return jsonify(recipe_to_dict(updated))
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
-    except sqlite3.IntegrityError as e:
-        return jsonify({"error": "a recipe with that title already exists"}), 409
-
-    return jsonify(recipe_to_dict(row))
+    except IntegrityError:
+        return jsonify({"error": "a recipe with that already exists"}), 409
 
 @recipes_bp.delete("/recipes/<int:recipe_id>")
 # @token_required
 def delete_recipe(recipe_id):
     user_id = g.user_id
     role = g.role
-    db = get_db()
 
-    recipe = db.execute(
-        "SELECT owner_id FROM recipes WHERE id = ?", (recipe_id,)
-    ).fetchone()
+    recipe = service_get_recipe_by_id(recipe_id)
     if recipe is None:
         return jsonify({"error": "recipe not found"}), 404
 
-    if str(recipe["owner_id"]) != str(user_id) and role != "admin":
-        return jsonify({"error": "forbidden: you do not have permission to delete this recipe"}), 403
+    if role != "admin" and recipe.owner.id != user_id:
+        return jsonify({"error": "forbidden"}), 403
 
-    cur = db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
-    db.commit()
-
-    if cur.rowcount == 0:
-        return jsonify({"error": "recipe not found"}), 404
-
-    return "", 204
+    delete_recipe_orm(recipe)
+    return jsonify({"message": "recipe deleted"}), 200
 

@@ -1,10 +1,5 @@
-"""Recipe Box API — BE104 course skeleton.
-
-A working Flask + SQLite CRUD API for recipes.
-"""
-
+from app.extensions import db, migrate
 import os
-import sqlite3
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
@@ -59,13 +54,22 @@ def token_required(f):
     return decorated_function
 
 def recipe_to_dict(row):
+    if hasattr(row, "__getitem__"):
+        return {
+            "id": row["id"],
+            "title": row["title"],
+            "ingredients": row["ingredients"],
+            "instructions": row["instructions"],
+            "is_public": bool(row["is_public"]),
+            "user_id": row["user_id"],
+        }
     return {
-        "id": row["id"],
-        "title": row["title"],
-        "ingredients": row["ingredients"],
-        "instructions": row["instructions"],
-        "is_public": bool(row["is_public"]),
-        "owner_id": row["owner_id"],
+        "id": row.id,
+        "title": row.title,
+        "ingredients": row.ingredients,
+        "instructions": row.instructions,
+        "is_public": bool(row.is_public),
+        "user_id": row.user_id,
     }
 
 def create_app(config_name):
@@ -74,16 +78,19 @@ def create_app(config_name):
     config_class = config_options[config_name]
     app.config.from_object(config_class)
 
+    # For development, force the DB to instance/recipes.db
+    if config_name == "development":
+        db_path = os.path.join(app.instance_path, "recipes.db")
+        app.config["DATABASE"] = db_path
+        app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{db_path}"
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+
     from app.routes.recipes import recipes_bp
     from app.routes.auth import auth_bp
 
     app.register_blueprint(recipes_bp)   
     app.register_blueprint(auth_bp)
-
-    @app.teardown_appcontext
-    def close_db(exception):
-        db = g.pop("db", None)
-        if db is not None:
-            db.close()
 
     return app

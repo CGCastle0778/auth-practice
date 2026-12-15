@@ -1,6 +1,13 @@
-# app/services/recipe_service.py
-from dbm import sqlite3
+import sqlite3
 
+# app/services/recipe_service.py
+from app.models import Recipe
+
+def get_all_recipes():
+    return Recipe.query.order_by(Recipe.id.asc()).all()
+
+def get_recipe_by_id(recipe_id):
+    return Recipe.query.filter_by(id=recipe_id).first()
 
 def create_recipe(db, user_id, data):
     title = (data or {}).get("title")
@@ -11,7 +18,7 @@ def create_recipe(db, user_id, data):
 
     cur = db.execute(
         """
-        INSERT INTO recipes (title, ingredients, instructions, is_public, owner_id)
+        INSERT INTO recipes (title, ingredients, instructions, is_public, user_id)
         VALUES (?, ?, ?, ?, ?)""",
         (title, ingredients, data.get("instructions"), data.get("is_public"), user_id),
     )
@@ -20,7 +27,7 @@ def create_recipe(db, user_id, data):
     row = db.execute(
         "SELECT * FROM recipes WHERE id = ?", (cur.lastrowid,)
     ).fetchone()
-    return row
+    return dict(row)
 
 def update_recipe(db, recipe_id, user_id, role, data):
     recipe = db.execute(
@@ -58,4 +65,4 @@ def update_recipe(db, recipe_id, user_id, role, data):
     row = db.execute(
         "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
     ).fetchone()
-    return row
+    return dict(row)

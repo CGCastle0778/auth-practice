@@ -38,5 +38,3 @@ def login():
 
     result, status_code = login_user(username, password)
     return jsonify(result), status_code
-
-    

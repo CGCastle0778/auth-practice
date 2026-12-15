@@ -8,10 +8,12 @@ class Config:
 
 class DevelopmentConfig(Config):
     # things that are different in development
-    DEBUG = os.getenv("DEV_DEBUG", "True").lower() in ("true", "1", "t")
-    DATABASE = os.getenv("DEV_DATABASE")
-    if not DATABASE:
-        raise RuntimeError("DEV_DATABASE is not set")
+    DEBUG = os.getenv("DEV_DEBUG", "True").lower() in ("true", "1", "yes")
+    # just the filename; we'll join it with instance path later
+    DATABASE = os.getenv("DEV_DATABASE", "recipes.db")
+    # placeholder; will override in create_app
+    SQLALCHEMY_DATABASE_URI = "sqlite:///"
+    
 
 
 class TestingConfig(Config):
