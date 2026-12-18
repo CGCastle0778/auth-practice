@@ -1,0 +1,7 @@
+1. **Synchronous (blocking) code:** I choose plain synchronous code when I only need to run one call, a small handful of dependent steps that must happen in order, or quick scripts where simplicity and easy debugging matter most. I don't use threads or async here because there isn't enough independent I/O waiting to justify the extra complexity and coordination overhead.
+
+2. **Threads:** I choose threads over plain synchronous code when I have a modest number of independent I/O-bound tasks—like a few HTTP requests—that spend most of their time waiting on external responses and use existing blocking libraries. Plain sync code would execute each request one after another and add all their wait times together, but threads overlap that waiting without requiring me to rewrite blocking functions into `async`/`await`.
+
+3. **Async (`asyncio`):** I choose async when I need to handle many concurrent I/O-bound tasks at once—such as dozens or hundreds of simultaneous network calls—and want high scalability using an event loop and async-compatible libraries. Sync would block on every single call, and spawning hundreds of OS threads would waste memory and context-switching overhead, whereas async manages large numbers of waiting I/O tasks efficiently on a single thread.
+
+4. **CPU-bound Python:** For heavy CPU-bound pure-Python work, I would usually choose processes (`multiprocessing`) instead of threads or async because of CPython's GIL; implementing processes is outside this lesson.
